@@ -501,9 +501,55 @@ div.barra { cursor: default; }
 .selector-mes { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .selector-mes h2 { font-size: 19px; font-weight: 700; }
 
+/* Movimientos: el buscador, arriba de todo. */
+.buscador { position: relative; }
+.buscador > svg { position: absolute; left: 16px; top: 15px; color: var(--texto-suave); pointer-events: none; }
+.buscador input {
+  width: 100%;
+  min-width: 0;
+  height: 50px;
+  padding: 0 50px 0 46px;
+  background: var(--superficie);
+  border: 1px solid var(--borde-tarjeta);
+  border-radius: var(--r-chico);
+  box-shadow: var(--sombra);
+  -webkit-appearance: none;
+  appearance: none;
+}
+.buscador input::placeholder { color: var(--texto-suave); opacity: 1; }
+.buscador input:focus { outline: 2px solid var(--acento); outline-offset: -1px; border-color: transparent; }
+/* La cruz propia: la de Safari es chica y no aparece siempre. */
+.buscador input::-webkit-search-cancel-button { display: none; }
+.buscador-borrar {
+  position: absolute;
+  right: 3px;
+  top: 3px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--texto-suave);
+  cursor: pointer;
+}
+.buscador-borrar span {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--superficie-alta);
+  font-size: 12px;
+  font-weight: 700;
+}
+.busqueda-resumen { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; margin: 0; padding: 0 4px; font-size: 15px; font-weight: 600; }
+.busqueda-resumen strong { flex: 1; font-size: 17px; white-space: nowrap; }
+
 .filtros { display: grid; gap: 10px; }
 .filtros-fila { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.filtros input, .filtros select {
+.filtros select {
   width: 100%;
   min-width: 0;
   padding: 11px 14px;

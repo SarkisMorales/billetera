@@ -1,14 +1,17 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { FilaMovimiento } from '../componentes/FilaMovimiento';
+import { crearBuscador } from '../dominio/busqueda';
 import { cotizacionVigente, enPesos, totales } from '../dominio/calculos';
-import { formatearMonto, leerMonto } from '../dominio/dinero';
+import { formatearMonto } from '../dominio/dinero';
 import { fechaLarga, hoy, mesDe, nombreDia, nombreMes, sumarMeses } from '../dominio/fechas';
-import { normalizarTexto } from '../dominio/sugerencias';
 import type { Movimiento } from '../dominio/tipos';
 import type { Billetera } from '../estado/useBilletera';
 
 const pesos = (c: number) => formatearMonto(c, 'ARS', { sinDecimales: true });
 const conMayuscula = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** Buscando, cuántos resultados se dibujan de entrada: con miles, escribir se trababa. */
+const TANDA = 60;
 
 export function Movimientos({
   billetera,
@@ -28,6 +31,8 @@ export function Movimientos({
   const { cuentas, categorias, movimientos, ajustes } = billetera;
   const [cuentaId, setCuentaId] = useState<string | null>(null);
   const [busqueda, setBusqueda] = useState('');
+  const [limite, setLimite] = useState(TANDA);
+  const campoBusqueda = useRef<HTMLInputElement>(null);
   const cotizacion = cotizacionVigente(ajustes);
 
   const porIdCuenta = useMemo(() => new Map(cuentas.map((c) => [c.id, c])), [cuentas]);
@@ -37,13 +42,7 @@ export function Movimientos({
   const buscando = busqueda.trim() !== '';
 
   const lista = useMemo(() => {
-    const texto = normalizarTexto(busqueda);
-    const monto = leerMonto(busqueda);
-    const coincide = (m: Movimiento) =>
-      normalizarTexto(m.nota).includes(texto) ||
-      (m.categoriaId !== null && normalizarTexto(porIdCategoria.get(m.categoriaId)?.nombre ?? '').includes(texto)) ||
-      normalizarTexto(porIdCuenta.get(m.cuentaId)?.nombre ?? '').includes(texto) ||
-      (monto !== null && (m.monto === monto || m.montoDestino === monto));
+    const coincide = crearBuscador(busqueda, porIdCuenta, porIdCategoria);
     return movimientos
       .filter((m) => (buscando ? coincide(m) : mesDe(m.fecha) === mes))
       .filter((m) => !cuentaId || m.cuentaId === cuentaId || m.cuentaDestinoId === cuentaId)
@@ -64,62 +63,109 @@ export function Movimientos({
     if (m.tipo === 'gasto') dia.gastado += enPesos(m, porIdCuenta, cotizacion);
   }
 
+  // Días enteros hasta llegar al límite, así el total de cada día queda completo.
+  let dibujados = 0;
+  const diasVisibles = buscando
+    ? porDia.filter((d) => {
+        const entra = dibujados < limite;
+        dibujados += entra ? d.lista.length : 0;
+        return entra;
+      })
+    : porDia;
+  const faltan = buscando ? lista.length - dibujados : 0;
+
+  function buscar(texto: string) {
+    setBusqueda(texto);
+    setLimite(TANDA);
+  }
+
   // Se puede avanzar hasta el mes actual o, si cargaste algo con fecha futura, hasta ese mes.
   const ultimoMes = movimientos.reduce((max, m) => (mesDe(m.fecha) > max ? mesDe(m.fecha) : max), mesDe(hoy()));
-  const hayFiltros = cuentaId || categoriaId || buscando;
+  const hayFiltros = cuentaId || categoriaId;
 
   return (
     <div className="pantalla">
-      {buscando ? (
-        <div className="selector-mes">
-          <h2>Todos los meses</h2>
-          <span className="suave">
-            {lista.length} {lista.length === 1 ? 'resultado' : 'resultados'}
-          </span>
-        </div>
-      ) : (
-        <div className="selector-mes">
-          <button type="button" className="btn-icono" onClick={() => setMes(sumarMeses(mes, -1))} aria-label="Mes anterior">
-            ‹
-          </button>
-          <h2>{nombreMes(mes)}</h2>
+      <div className="buscador">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
+          <path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16.2 16.2L20.5 20.5" />
+        </svg>
+        <input
+          ref={campoBusqueda}
+          type="search"
+          enterKeyHint="search"
+          autoComplete="off"
+          autoCorrect="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          placeholder="Buscar en todos los meses"
+          value={busqueda}
+          onChange={(e) => buscar(e.target.value)}
+          // "Buscar" en el teclado del iPhone: lo cierra para ver los resultados.
+          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+          aria-label="Buscar movimientos en todos los meses"
+        />
+        {busqueda && (
           <button
             type="button"
-            className="btn-icono"
-            onClick={() => setMes(sumarMeses(mes, 1))}
-            disabled={mes >= ultimoMes}
-            aria-label="Mes siguiente"
+            className="buscador-borrar"
+            aria-label="Borrar la búsqueda"
+            onClick={() => {
+              buscar('');
+              campoBusqueda.current?.focus();
+            }}
           >
-            ›
+            <span aria-hidden>✕</span>
           </button>
-        </div>
-      )}
-
-      <div className="kpis">
-        <div className="kpi">
-          <span className="rotulo">Gastos</span>
-          <span className="kpi-valor num">{pesos(resumen.gastos)}</span>
-        </div>
-        <div className="kpi">
-          <span className="rotulo">Ingresos</span>
-          <span className="kpi-valor num ingreso">{pesos(resumen.ingresos)}</span>
-        </div>
-        <div className="kpi">
-          <span className="rotulo">Neto</span>
-          <span className={`kpi-valor num ${resumen.ingresos - resumen.gastos < 0 ? 'gasto' : ''}`}>
-            {formatearMonto(resumen.ingresos - resumen.gastos, 'ARS', { sinDecimales: true, signo: true })}
-          </span>
-        </div>
+        )}
       </div>
 
+      {buscando ? (
+        // Los totales grandes empujarían los resultados debajo del teclado.
+        <p className="busqueda-resumen" role="status">
+          <strong>
+            {lista.length.toLocaleString('es-AR')} {lista.length === 1 ? 'resultado' : 'resultados'}
+          </strong>
+          {resumen.gastos > 0 && <span className="num">Gastos {pesos(resumen.gastos)}</span>}
+          {resumen.ingresos > 0 && <span className="num ingreso">Ingresos {pesos(resumen.ingresos)}</span>}
+        </p>
+      ) : (
+        <>
+          <div className="selector-mes">
+            <button type="button" className="btn-icono" onClick={() => setMes(sumarMeses(mes, -1))} aria-label="Mes anterior">
+              ‹
+            </button>
+            <h2>{nombreMes(mes)}</h2>
+            <button
+              type="button"
+              className="btn-icono"
+              onClick={() => setMes(sumarMeses(mes, 1))}
+              disabled={mes >= ultimoMes}
+              aria-label="Mes siguiente"
+            >
+              ›
+            </button>
+          </div>
+
+          <div className="kpis">
+            <div className="kpi">
+              <span className="rotulo">Gastos</span>
+              <span className="kpi-valor num">{pesos(resumen.gastos)}</span>
+            </div>
+            <div className="kpi">
+              <span className="rotulo">Ingresos</span>
+              <span className="kpi-valor num ingreso">{pesos(resumen.ingresos)}</span>
+            </div>
+            <div className="kpi">
+              <span className="rotulo">Neto</span>
+              <span className={`kpi-valor num ${resumen.ingresos - resumen.gastos < 0 ? 'gasto' : ''}`}>
+                {formatearMonto(resumen.ingresos - resumen.gastos, 'ARS', { sinDecimales: true, signo: true })}
+              </span>
+            </div>
+          </div>
+        </>
+      )}
+
       <div className="filtros">
-        <input
-          type="search"
-          placeholder="Buscar en todos los meses: nota, categoría, cuenta o monto"
-          value={busqueda}
-          onChange={(e) => setBusqueda(e.target.value)}
-          aria-label="Buscar"
-        />
         <div className="filtros-fila">
           <select value={cuentaId ?? ''} onChange={(e) => setCuentaId(e.target.value || null)} aria-label="Cuenta">
             <option value="">Todas las cuentas</option>
@@ -145,11 +191,29 @@ export function Movimientos({
       </div>
 
       {porDia.length === 0 ? (
-        <p className="vacio">
-          {buscando ? `Nada con "${busqueda.trim()}" en ningún mes.` : hayFiltros ? 'Nada con esos filtros.' : 'No hay movimientos este mes.'}
-        </p>
+        <div className="vacio">
+          {buscando
+            ? `Nada con "${busqueda.trim()}" ${hayFiltros ? 'y esos filtros' : 'en ningún mes'}.`
+            : hayFiltros
+              ? 'Nada con esos filtros.'
+              : 'No hay movimientos este mes.'}
+          {hayFiltros && (
+            <div>
+              <button
+                type="button"
+                className="btn-texto"
+                onClick={() => {
+                  setCuentaId(null);
+                  setCategoriaId(null);
+                }}
+              >
+                Quitar filtros
+              </button>
+            </div>
+          )}
+        </div>
       ) : (
-        porDia.map((dia) => (
+        diasVisibles.map((dia) => (
           <section key={dia.fecha} className="dia">
             <h3 className="dia-titulo">
               <span>{conMayuscula(buscando ? fechaLarga(dia.fecha) : nombreDia(dia.fecha))}</span>
@@ -168,6 +232,11 @@ export function Movimientos({
             </div>
           </section>
         ))
+      )}
+      {faltan > 0 && (
+        <button type="button" className="btn ancho" onClick={() => setLimite(limite + TANDA)}>
+          Ver más (quedan {faltan.toLocaleString('es-AR')})
+        </button>
       )}
     </div>
   );

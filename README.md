@@ -31,7 +31,7 @@ movimientos, proyectos y notas hay guardados ahí.
 | Pantalla | Qué muestra |
 | --- | --- |
 | Inicio | Patrimonio total en pesos y dólares (con un ojito que oculta todos los montos de la pantalla: total, mes, semana, fijos, cuentas y categorías), lo que entró y gastaste en el mes, **cuánto te queda para el mes**, **cuánto llevás gastado en la semana** (vuelve a cero el día que elijas en Ajustes → Semana; si no elegiste, el lunes), gastos fijos para confirmar, saldo por cuenta y gasto por categoría con presupuesto. |
-| Movimientos | Mes por mes, agrupado por día con lo gastado ese día, y filtro por cuenta y categoría. El buscador busca en **todos los meses**, sin importar acentos, por nota, categoría, cuenta o monto exacto ("2500"). Si cargaste algo con fecha futura, se puede ir hasta ese mes. Tocás uno para editarlo o borrarlo. |
+| Movimientos | Mes por mes, agrupado por día con lo gastado ese día, y filtro por cuenta y categoría. El **buscador, arriba de todo**, busca en **todos los meses**, sin importar acentos, por nota, categoría, cuenta o monto. Con varias palabras tienen que estar todas, en cualquier orden ("coto efectivo", "coto 2500"); "2500" encuentra también $ 2.500,75. Mientras buscás, los totales pasan a un renglón (`src/dominio/busqueda.ts`). Si cargaste algo con fecha futura, se puede ir hasta ese mes. Tocás uno para editarlo o borrarlo. |
 | Reportes | Cruza cuentas, categorías, movimientos, dólar e inflación, y muestra la inflación mes a mes. Ver abajo. |
 | Proyectos | Proyectos con presupuesto, objetivos y notas propias; y aparte, Notas sueltas estilo Todoist. Ver abajo. |
 | Ajustes | Dólar de referencia, cuentas, categorías y presupuestos, Archivos y Transferencias, tema. |
