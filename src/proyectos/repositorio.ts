@@ -76,13 +76,19 @@ export class RepositorioProyectos {
     await this.db.proyectos.update(id, { ...limpio, actualizadoEn: this.reloj.ahora() });
   }
 
-  /** Borra el proyecto con sus objetivos y notas (borrado lógico). Para errores: lo terminado se archiva. */
+  /**
+   * Borra el proyecto con sus objetivos y notas (borrado lógico). Para errores:
+   * lo terminado se archiva. Con `false`, devuelve el proyecto y sólo lo que se
+   * fue con él (tiene la misma hora de borrado): lo que habías borrado antes, no.
+   */
   async borrarProyecto(id: string, borrado = true): Promise<void> {
     const ahora = this.reloj.ahora();
     await this.db.transaction('rw', [this.db.proyectos, this.db.objetivos, this.db.notas], async () => {
+      const borradoEn = (await this.db.proyectos.get(id))?.actualizadoEn;
+      const toca = (x: Objetivo | Nota) => (borrado ? !x.borrado : x.borrado && x.actualizadoEn === borradoEn);
       await this.db.proyectos.update(id, { borrado, actualizadoEn: ahora });
-      await this.db.objetivos.where('proyectoId').equals(id).modify({ borrado, actualizadoEn: ahora });
-      await this.db.notas.where('proyectoId').equals(id).modify({ borrado, actualizadoEn: ahora });
+      await this.db.objetivos.where('proyectoId').equals(id).filter(toca).modify({ borrado, actualizadoEn: ahora });
+      await this.db.notas.where('proyectoId').equals(id).filter(toca).modify({ borrado, actualizadoEn: ahora });
     });
   }
 

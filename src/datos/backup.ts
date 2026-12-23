@@ -1,7 +1,7 @@
 import { db } from './db';
 import { repositorio } from './repositorio';
 import { exportar } from './respaldo';
-import { diasEntre } from '../dominio/fechas';
+import { diasEntre, hoy } from '../dominio/fechas';
 
 /**
  * Guarda el respaldo. En el iPhone abre la hoja de Compartir, desde donde
@@ -10,7 +10,7 @@ import { diasEntre } from '../dominio/fechas';
  */
 export async function guardarRespaldo(): Promise<boolean> {
   const datos = await exportar(db);
-  const nombre = `billetera-${datos.exportadoEn.slice(0, 10)}.json`;
+  const nombre = `billetera-${hoy()}.json`;
   const contenido = JSON.stringify(datos, null, 2);
   const archivo = new File([contenido], nombre, { type: 'application/json' });
 

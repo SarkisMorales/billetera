@@ -8,7 +8,7 @@
  */
 import { enPesos, saldos, tienePeriodo } from '../dominio/calculos';
 import { formatearMonto } from '../dominio/dinero';
-import { diaYMes, diasDelMes, mesDe, nombreMes, sumarDias, sumarMeses } from '../dominio/fechas';
+import { diaDe, diaYMes, diasDelMes, mesDe, nombreMes, sumarDias, sumarMeses } from '../dominio/fechas';
 import type { Categoria, Centavos, Cuenta, Movimiento } from '../dominio/tipos';
 
 /* ---------- Períodos ---------- */
@@ -159,8 +159,8 @@ export function variacion(actual: number, anterior: number): number | null {
 export function inicioDeDatos(d: Datos): string | null {
   let inicio: string | null = null;
   for (const c of d.cuentas) {
-    const f = c.creadoEn.slice(0, 10);
-    if (f && (!inicio || f < inicio)) inicio = f;
+    const f = diaDe(c.creadoEn);
+    if (!inicio || f < inicio) inicio = f;
   }
   for (const m of d.movimientos) if (!m.borrado && (!inicio || m.fecha < inicio)) inicio = m.fecha;
   return inicio;
@@ -616,7 +616,7 @@ export function patrimonioMensual(
 ): PuntoPatrimonio[] {
   const vivas = d.cuentas.filter((c) => !c.archivada);
   if (!vivas.length) return [];
-  const desdeMes = vivas.map((c) => mesDe(c.creadoEn.slice(0, 10))).sort()[0]!;
+  const desdeMes = vivas.map((c) => mesDe(diaDe(c.creadoEn))).sort()[0]!;
   const mesActual = mesDe(hoyStr);
   const movs = d.movimientos.filter((m) => !m.borrado);
 
@@ -628,7 +628,7 @@ export function patrimonioMensual(
     const corte = enCurso ? hoyStr : ultimoDia(mes);
     const saldos = new Map<string, number>();
     for (const c of vivas) {
-      if (c.creadoEn.slice(0, 10) <= corte) saldos.set(c.id, c.saldoInicial);
+      if (diaDe(c.creadoEn) <= corte) saldos.set(c.id, c.saldoInicial);
     }
     for (const m of movs) {
       if (m.fecha > corte) continue;

@@ -40,7 +40,7 @@ export function proximos(fijos: Fijo[], hoyStr: string, dias = 7): Fijo[] {
 
 /**
  * Cuánto falta pagar de gastos fijos hasta fin de mes (incluye los vencidos
- * sin confirmar), en pesos. Los de cuentas en dólares, a la cotización de hoy.
+ * sin confirmar: si debés dos meses de alquiler, son dos), en pesos. Los de cuentas en dólares, a la cotización de hoy.
  */
 export function faltaPagarEsteMes(
   fijos: Fijo[],
@@ -56,8 +56,11 @@ export function faltaPagarEsteMes(
     if (f.tipo !== 'gasto' || f.proxima > finDeMes) continue;
     const moneda = porId.get(f.cuentaId)?.moneda ?? 'ARS';
     if (moneda === 'USD' && !pesosPorDolar) continue;
-    total += moneda === 'USD' ? convertir(f.monto, 'USD', 'ARS', pesosPorDolar!) : f.monto;
-    cuantos++;
+    const monto = moneda === 'USD' ? convertir(f.monto, 'USD', 'ARS', pesosPorDolar!) : f.monto;
+    for (let v = f.proxima; v <= finDeMes; v = siguienteVencimiento(v, f.dia, Math.max(1, f.cadaMeses))) {
+      total += monto;
+      cuantos++;
+    }
   }
   return { total, cuantos };
 }

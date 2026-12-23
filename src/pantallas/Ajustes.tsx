@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { ArchivosTransferencias } from '../componentes/ArchivosTransferencias';
 import { ICONO_CUENTA, colorCategoria } from '../componentes/colores';
 import { EditorCategoria, EditorCuenta } from '../componentes/Editores';
@@ -7,7 +7,7 @@ import { montoEnVivo } from '../componentes/montoEnVivo';
 import { NOMBRE_DONDE, dondeCorre } from '../datos/actualizacion';
 import { actualizarCotizaciones } from '../datos/cotizacion';
 import { repositorio } from '../datos/repositorio';
-import { borrarTodo, contenidoLocal } from '../datos/respaldo';
+import { borrarTodo, contenidoLocal, estaVacia, fotoParaDeshacer } from '../datos/respaldo';
 import { saldos, tienePeriodo } from '../dominio/calculos';
 import { diaYMes, hoy } from '../dominio/fechas';
 import { cotizacionParaEditar, formatearMonto, leerCotizacion } from '../dominio/dinero';
@@ -38,13 +38,15 @@ export function Ajustes({
 }: {
   billetera: Billetera;
   enLinea: boolean;
-  avisar: (texto: string, deshacer?: () => void) => void;
+  avisar: (texto: string, deshacer?: () => void, ms?: number) => void;
 }) {
   const { cuentas, categorias, movimientos, ajustes } = billetera;
   const [editando, setEditando] = useState<Editando>(null);
   const hoyStr = hoy();
   const [bajando, setBajando] = useState(false);
   const [manualTexto, setManualTexto] = useState(cotizacionParaEditar(ajustes.cotizacionManual));
+  // Si cambia por otro lado (se cargó un archivo o se borró todo), el campo no queda con la vieja.
+  useEffect(() => setManualTexto(cotizacionParaEditar(ajustes.cotizacionManual)), [ajustes.cotizacionManual]);
   const s = useMemo(() => saldos(cuentas, movimientos), [cuentas, movimientos]);
   const guardado = useLiveQuery(() => contenidoLocal(), []);
 
@@ -77,11 +79,18 @@ export function Ajustes({
   }
 
   async function borrar() {
-    const respuesta = prompt('Esto borra TODO de este teléfono. Escribí BORRAR para confirmar.');
+    const respaldo = ajustes.ultimoBackup
+      ? `Tu último archivo guardado es del ${fechaHora(ajustes.ultimoBackup)}: lo que cargaste después no está ahí.`
+      : 'Todavía no guardaste ningún archivo de esta billetera.';
+    const respuesta = prompt(
+      `Esto borra TODO de este teléfono. ${respaldo} Si lo querés conservar, cancelá y tocá antes "Guardar archivo". Para borrar, escribí BORRAR.`,
+    );
     if (respuesta?.trim().toUpperCase() !== 'BORRAR') return;
+    const deshacer = await fotoParaDeshacer();
     await borrarTodo();
     await repositorio.sembrarSiVacia();
-    avisar('Datos borrados');
+    actualizarCotizaciones();
+    avisar('Datos borrados', deshacer, 15_000);
   }
 
   const grupos: [TipoCategoria, string][] = [
@@ -229,6 +238,7 @@ export function Ajustes({
       <ArchivosTransferencias
         ultimoGuardado={ajustes.ultimoBackup}
         movimientosAhora={movimientos.length}
+        vacia={guardado !== undefined && estaVacia(guardado)}
         avisar={avisar}
       />
 

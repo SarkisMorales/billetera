@@ -31,7 +31,7 @@ movimientos, proyectos y notas hay guardados ahí.
 | Pantalla | Qué muestra |
 | --- | --- |
 | Inicio | Patrimonio total en pesos y dólares (con un ojito que oculta todos los montos de la pantalla: total, mes, semana, fijos, cuentas y categorías), lo que entró y gastaste en el mes, **cuánto te queda para el mes**, **cuánto llevás gastado en la semana** (vuelve a cero el día que elijas en Ajustes → Semana; si no elegiste, el lunes), gastos fijos para confirmar, saldo por cuenta y gasto por categoría con presupuesto. |
-| Movimientos | Mes por mes, agrupado por día con lo gastado ese día, y filtro por cuenta y categoría. El **buscador, arriba de todo**, busca en **todos los meses**, sin importar acentos, por nota, categoría, cuenta o monto. Con varias palabras tienen que estar todas, en cualquier orden ("coto efectivo", "coto 2500"); "2500" encuentra también $ 2.500,75. Mientras buscás, los totales pasan a un renglón (`src/dominio/busqueda.ts`). Si cargaste algo con fecha futura, se puede ir hasta ese mes. Tocás uno para editarlo o borrarlo. |
+| Movimientos | Mes por mes, agrupado por día con lo gastado ese día, y filtro por cuenta y categoría. El **buscador, arriba de todo**, busca en **todos los meses**, sin importar acentos, por nota, categoría, cuenta o monto. Con varias palabras tienen que estar todas, en cualquier orden ("coto efectivo", "coto 2500"); "2500" encuentra también $ 2.500,75. Mientras buscás, los totales pasan a un renglón (`src/dominio/busqueda.ts`). **Por mes / Entre fechas**: elegís desde y hasta (o 7, 30, 90 días, este año) y la lista, los totales y el buscador se limitan a esos días; las fechas al revés valen igual y una vacía queda abierta (`src/dominio/rango.ts`). Si cargaste algo con fecha futura, se puede ir hasta ese mes. Tocás uno para editarlo o borrarlo. |
 | Reportes | Cruza cuentas, categorías, movimientos, dólar e inflación, y muestra la inflación mes a mes. Ver abajo. |
 | Proyectos | Proyectos con presupuesto, objetivos y notas propias; y aparte, Notas sueltas estilo Todoist. Ver abajo. |
 | Ajustes | Dólar de referencia, cuentas, categorías y presupuestos, Archivos y Transferencias, tema. |
@@ -74,7 +74,8 @@ Alquiler, servicios, suscripciones, el sueldo. Módulo aparte
   - **Cargar pago** abre la carga con todo completo (monto, cuenta,
     categoría, nota y la fecha del vencimiento) para corregir lo que haga
     falta. Al guardar pasa al próximo vencimiento y se queda con el monto
-    que cargaste como referencia.
+    que cargaste como referencia (salvo que lo hayas pagado con una cuenta
+    en otra moneda).
   - **Saltear**: ese vencimiento no corresponde; pasa al siguiente.
   - Los dos tienen "Deshacer".
 - Arriba dice cuánto **falta pagar este mes** de gastos fijos (los de
@@ -92,9 +93,9 @@ Alquiler, servicios, suscripciones, el sueldo. Módulo aparte
 | --- | --- |
 | Todo se guarda en centavos enteros | Con decimales binarios los saldos se desvían de a poco. |
 | Comprar dólares es una **transferencia** ARS → USD con los dos montos | No es gasto. La app muestra el tipo de cambio que pagaste. |
-| Un gasto en USD guarda la cotización del día que lo cargaste | El presupuesto de marzo no cambia porque el dólar suba en abril. |
+| Un gasto en USD guarda la cotización del día que lo cargaste | El presupuesto de marzo no cambia porque el dólar suba en abril. Tampoco si después le corregís el monto o la nota. |
 | Dólar de referencia: **MEP venta** por defecto | Se cambia en Ajustes (oficial, blue, CCL, tarjeta, cripto) o se carga a mano ("1.450" o "1.450,50"; si no es un número, no se guarda). |
-| Sin internet se usa la última cotización bajada | Se ve cuándo se bajó y la marca "sin conexión". |
+| Sin internet se usa la última cotización bajada | Se ve cuándo se bajó y la marca "sin conexión". Si un día la fuente no trae la casa elegida, queda su último valor. |
 | Corregir el saldo de una cuenta ajusta el saldo inicial | El ajuste no aparece como gasto ni ingreso y no ensucia el mes. |
 | Borrar un movimiento lo marca como borrado | Así importar un backup viejo no lo revive. |
 | Presupuesto: ámbar al 80%, rojo al pasarte | Los topes están en pesos: con inflación conviene revisarlos cada tanto. En Ajustes → Categorías de gasto, **"Subir los topes X%"** los sube con la inflación del último mes (redondeado para arriba a $ 100), con "Deshacer". Se ofrece una vez por cada dato nuevo del INDEC. |
@@ -223,12 +224,15 @@ categorías, presupuestos y ajustes.
 - **Guardar archivo**: un toque. En el iPhone abre Compartir → "Guardar en
   Archivos" → iCloud Drive. La app te recuerda si pasa una semana sin
   guardar.
-- **Cargar archivo** en una billetera **vacía** (recién instalada): carga
+- **Cargar archivo** en una billetera **vacía** (sin movimientos, proyectos,
+  notas, fijos ni saldos): carga
   todo directo y queda **idéntica** a la del archivo, con las mismas cuentas
   y categorías (las de ejemplo se reemplazan, no se duplican).
 - **Cargar archivo** en una billetera **con movimientos**: muestra qué trae
   el archivo y pregunta:
-  - **Reemplazar todo**: queda idéntica al archivo; lo de antes se borra.
+  - **Reemplazar todo**: queda idéntica al archivo; lo de antes se borra. El
+    aviso tiene "Deshacer" durante 15 segundos (igual que "Borrar todos los
+    datos").
   - **Sumar lo nuevo**: merge por id, gana la versión editada más
     recientemente. Para recuperar un archivo de esta misma billetera.
 - Un archivo dañado o de otra app se rechaza entero: no se carga nada a

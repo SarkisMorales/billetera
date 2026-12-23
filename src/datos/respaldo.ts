@@ -227,6 +227,7 @@ export interface ContenidoArchivo {
   movimientos: number;
   proyectos: number;
   notas: number;
+  fijos: number;
 }
 
 /** Qué trae un archivo, para mostrarlo antes de cargarlo. Los borrados no cuentan. */
@@ -238,6 +239,7 @@ export function contenido(r: Respaldo): ContenidoArchivo {
     movimientos: r.movimientos.filter((m) => !m.borrado).length,
     proyectos: (r.proyectos ?? []).filter((p) => !p.borrado).length,
     notas: (r.notas ?? []).filter((n) => !n.borrado).length,
+    fijos: (r.fijos ?? []).filter((f) => !f.borrado).length,
   };
 }
 
@@ -246,16 +248,41 @@ export function contarMovimientos(db: BilleteraDB = dbPorDefecto): Promise<numbe
   return db.movimientos.filter((m) => !m.borrado).count();
 }
 
+export interface ContenidoLocal {
+  movimientos: number;
+  proyectos: number;
+  notas: number;
+  fijos: number;
+  /** Cuentas a las que ya les pusiste un saldo. */
+  cuentasConSaldo: number;
+}
+
 /** Lo que hay en esta billetera, para saber si está vacía y avisar qué se pierde al reemplazar. */
-export async function contenidoLocal(
-  db: BilleteraDB = dbPorDefecto,
-): Promise<{ movimientos: number; proyectos: number; notas: number }> {
-  const [movimientos, proyectos, notas] = await Promise.all([
+export async function contenidoLocal(db: BilleteraDB = dbPorDefecto): Promise<ContenidoLocal> {
+  const [movimientos, proyectos, notas, fijos, cuentasConSaldo] = await Promise.all([
     contarMovimientos(db),
     db.proyectos.filter((p) => !p.borrado).count(),
     db.notas.filter((n) => !n.borrado).count(),
+    db.fijos.filter((f) => !f.borrado).count(),
+    db.cuentas.filter((c) => c.saldoInicial !== 0).count(),
   ]);
-  return { movimientos, proyectos, notas };
+  return { movimientos, proyectos, notas, fijos, cuentasConSaldo };
+}
+
+/** Nada cargado: se puede reemplazar sin preguntar porque no hay nada que perder. */
+export function estaVacia(c: ContenidoLocal): boolean {
+  return Object.values(c).every((n) => n === 0);
+}
+
+/**
+ * Una copia de todo como está ahora, para poder deshacer un "Reemplazar todo"
+ * o un "Borrar todo". Devuelve la función que la vuelve a poner.
+ */
+export async function fotoParaDeshacer(db: BilleteraDB = dbPorDefecto): Promise<() => Promise<void>> {
+  const antes = await exportar(db);
+  return async () => {
+    await reemplazar(antes, db);
+  };
 }
 
 /**

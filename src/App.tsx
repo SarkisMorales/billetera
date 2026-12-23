@@ -6,6 +6,7 @@ import { actualizarCotizaciones } from './datos/cotizacion';
 import { pedirAlmacenamientoPersistente } from './datos/db';
 import { repositorio } from './datos/repositorio';
 import { mesDe } from './dominio/fechas';
+import type { RangoFechas } from './dominio/rango';
 import type { Movimiento } from './dominio/tipos';
 import type { DatosMovimiento } from './dominio/validar';
 import { useBilletera } from './estado/useBilletera';
@@ -61,6 +62,8 @@ export function App() {
   const [mes, setMes] = useState(mesDe(hoyStr));
   const mesActual = useRef(mesDe(hoyStr));
   const [filtroCategoria, setFiltroCategoria] = useState<string | null>(null);
+  /** Movimientos entre dos fechas en vez de por mes. */
+  const [rango, setRango] = useState<RangoFechas | null>(null);
   const [formulario, setFormulario] = useState<{
     existente: Movimiento | null;
     /** Uno nuevo que viene armado: un gasto fijo para confirmar. */
@@ -72,10 +75,10 @@ export function App() {
   const [ofrecerBackup, setOfrecerBackup] = useState(false);
   const temporizador = useRef<number>(undefined);
 
-  const avisar = useCallback((texto: string, deshacer?: () => void) => {
+  const avisar = useCallback((texto: string, deshacer?: () => void, ms = deshacer ? 5000 : 2500) => {
     window.clearTimeout(temporizador.current);
     setAviso({ texto, deshacer });
-    temporizador.current = window.setTimeout(() => setAviso(null), deshacer ? 5000 : 2500);
+    temporizador.current = window.setTimeout(() => setAviso(null), ms);
   }, []);
 
   /* Empezó un mes nuevo: si Movimientos mostraba el mes en curso, pasa al nuevo. */
@@ -114,7 +117,7 @@ export function App() {
 
   useEffect(() => {
     tocaBackup().then(setOfrecerBackup);
-  }, [billetera.movimientos.length, ajustes.ultimoBackup]);
+  }, [billetera.movimientos.length, ajustes.ultimoBackup, hoyStr]);
 
   /* Tema. */
   useEffect(() => {
@@ -144,7 +147,7 @@ export function App() {
       setFormulario(null);
       // Confirmaste un gasto fijo: pasa al próximo vencimiento con lo que pagaste. Si el fijo ya
       // no existe (lo borraste en el medio), queda como un movimiento común.
-      const antes = esNuevo && fijoEnCurso ? await repoFijos.confirmar(fijoEnCurso.id, m.monto).catch(() => null) : null;
+      const antes = esNuevo && fijoEnCurso ? await repoFijos.confirmar(fijoEnCurso.id, m.monto, m).catch(() => null) : null;
       if (antes) {
         avisar(`${antes.nota}: cargado`, () => {
           repositorio.borrarMovimiento(m.id);
@@ -213,7 +216,11 @@ export function App() {
               type="button"
               className="btn chico"
               onClick={async () => {
-                if (await guardarRespaldo()) setOfrecerBackup(false);
+                const listo = await guardarRespaldo().catch(() => {
+                  avisar('No se pudo guardar. Probá desde Ajustes');
+                  return false;
+                });
+                if (listo) setOfrecerBackup(false);
               }}
             >
               Guardar
@@ -227,8 +234,9 @@ export function App() {
           <Inicio
             billetera={billetera}
             enLinea={enLinea}
-            irAMovimientos={(categoriaId) => {
+            irAMovimientos={(categoriaId, periodo) => {
               setMes(mesDe(hoyStr));
+              setRango(periodo ?? null);
               setFiltroCategoria(categoriaId);
               irA('movimientos');
             }}
@@ -241,6 +249,8 @@ export function App() {
             billetera={billetera}
             mes={mes}
             setMes={setMes}
+            rango={rango}
+            setRango={setRango}
             categoriaId={filtroCategoria}
             setCategoriaId={setFiltroCategoria}
             alEditar={(m) => {

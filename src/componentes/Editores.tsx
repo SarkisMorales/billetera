@@ -10,7 +10,8 @@ import type { Categoria, Centavos, Cuenta, Moneda, TipoCategoria, TipoCuenta } f
 /** Como `leerMonto`, pero acepta cero y negativos (un saldo puede serlo). */
 function leerSaldo(texto: string): Centavos | null {
   const t = texto.trim();
-  if (!t || t === '0') return 0;
+  // "0", "0,00", "-0": leerMonto sólo acepta mayores a cero.
+  if (!t || /^[-−]?0+(,0*)?$/.test(t)) return 0;
   const negativo = t.startsWith('-') || t.startsWith('−');
   const valor = leerMonto(negativo ? t.slice(1) : t);
   return valor === null ? null : negativo ? -valor : valor;

@@ -54,10 +54,16 @@ export class Repositorio {
     return (await this.db.ajustes.get('unico')) ?? AJUSTES_POR_DEFECTO;
   }
 
+  /**
+   * En una transacción: si justo termina de bajar el dólar mientras cambiás otra
+   * cosa, el segundo en escribir no pisa lo que guardó el primero.
+   */
   async guardarAjustes(cambios: Partial<Omit<Ajustes, 'id'>>): Promise<Ajustes> {
-    const nuevos = { ...(await this.ajustes()), ...cambios, id: 'unico' as const };
-    await this.db.ajustes.put(nuevos);
-    return nuevos;
+    return this.db.transaction('rw', this.db.ajustes, async () => {
+      const nuevos = { ...(await this.ajustes()), ...cambios, id: 'unico' as const };
+      await this.db.ajustes.put(nuevos);
+      return nuevos;
+    });
   }
 
   /* ---------- Cuentas ---------- */
@@ -227,12 +233,14 @@ export class Repositorio {
     const actual = await this.db.movimientos.get(id);
     if (!actual || actual.borrado) throw new ErrorDeValidacion('El movimiento no existe.');
     const normalizado = await this.normalizar(datos);
-    // Si no cambió ni la cuenta ni el monto, se respeta la cotización con la
-    // que se cargó: corregir una nota no tiene por qué revaluar el gasto.
+    // Un gasto en dólares se queda con la cotización del día que se cargó:
+    // corregirle la nota o el monto en abril no lo pasa al dólar de abril.
+    // (La de una transferencia es otra cosa: el cambio que pagaste.)
+    const enDolares = (await this.db.cuentas.get(normalizado.cuentaId))?.moneda === 'USD';
     const conservarCotizacion =
+      actual.tipo !== 'transferencia' &&
       normalizado.tipo !== 'transferencia' &&
-      actual.cuentaId === normalizado.cuentaId &&
-      actual.monto === normalizado.monto &&
+      enDolares &&
       actual.cotizacion !== null;
     const movimiento: Movimiento = {
       ...actual,

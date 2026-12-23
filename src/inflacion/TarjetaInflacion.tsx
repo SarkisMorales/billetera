@@ -140,7 +140,7 @@ export function TarjetaInflacion({ ajustes, enLinea }: { ajustes: Ajustes; enLin
 
             <p className="ayuda">
               Las flechas comparan cada mes con el anterior, en puntos: ▼ es que la inflación bajó (bien). El dato de{' '}
-              {proximo && mesSolo(proximo).toLowerCase()} sale a mediados del mes que viene.
+              {proximo && `${mesSolo(proximo).toLowerCase()} sale a mediados de ${mesSolo(sumarMeses(proximo, 1)).toLowerCase()}`}.
             </p>
           </>
         )}

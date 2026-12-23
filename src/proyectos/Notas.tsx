@@ -42,12 +42,14 @@ export function ListaNotas({
 }) {
   const [entrada, setEntrada] = useState('');
   const [busqueda, setBusqueda] = useState('');
-  const [etiqueta, setEtiqueta] = useState<string | null>(null);
+  const [etiquetaElegida, setEtiqueta] = useState<string | null>(null);
   const [verHechas, setVerHechas] = useState(false);
   const [editando, setEditando] = useState<Nota | null>(null);
   const hoyStr = hoy();
 
   const etiquetas = useMemo(() => etiquetasEnUso(notas), [notas]);
+  // Si borraste la última nota con esa etiqueta, su ficha ya no está para destocarla: no filtra más.
+  const etiqueta = etiquetaElegida && etiquetas.includes(etiquetaElegida) ? etiquetaElegida : null;
   const filtradas = useMemo(() => filtrarNotas(notas, busqueda, etiqueta), [notas, busqueda, etiqueta]);
   const { fijadas, pendientes, hechas } = useMemo(() => ordenarNotas(filtradas, hoyStr), [filtradas, hoyStr]);
   const filtrando = busqueda.trim() !== '' || etiqueta !== null;

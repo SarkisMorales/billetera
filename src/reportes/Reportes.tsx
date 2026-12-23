@@ -339,7 +339,9 @@ function VistaTendencias({
   const cerrados = meses.filter((m) => !m.enCurso);
   const ultimo = cerrados[cerrados.length - 1];
   const previos = cerrados.slice(-4, -1).filter((m) => m.gastos !== null);
-  const promedioPrevio = previos.length === 3 ? previos.reduce((a, m) => a + m.gastos!, 0) / 3 : null;
+  // Con meses de antes de empezar a usar la app (en $ 0), el promedio mentiría.
+  const previosCompletos = previos.length === 3 && hayDatosDesde(datos, { desde: `${previos[0]!.mes}-01`, hasta: '' });
+  const promedioPrevio = previosCompletos ? previos.reduce((a, m) => a + m.gastos!, 0) / 3 : null;
   const cambio = ultimo?.gastos != null && promedioPrevio ? variacion(ultimo.gastos, promedioPrevio) : null;
 
   const conPatrimonio = patrimonio.filter((p) => p.dolares !== null);

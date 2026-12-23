@@ -61,7 +61,8 @@ export function FormMovimiento({
 }) {
   const { cuentas, categorias, movimientos, ajustes } = billetera;
   const base = existente ?? inicial;
-  const activas = cuentas.filter((c) => !c.archivada || c.id === base?.cuentaId);
+  // Una archivada sólo aparece si el movimiento ya la usaba (de origen o de destino).
+  const activas = cuentas.filter((c) => !c.archivada || c.id === base?.cuentaId || c.id === base?.cuentaDestinoId);
   const s = useMemo(() => saldos(cuentas, movimientos), [cuentas, movimientos]);
   const hoyStr = hoy();
   const entradaMonto = useRef<HTMLInputElement>(null);
@@ -78,9 +79,8 @@ export function FormMovimiento({
   const [cuentaId, setCuentaId] = useState(cuentaInicial);
   const [categoriaId, setCategoriaId] = useState<string | null>(base?.categoriaId ?? null);
   const [destinoId, setDestinoId] = useState<string | null>(base?.cuentaDestinoId ?? null);
-  const [montoDestinoTexto, setMontoDestinoTexto] = useState(
-    base?.montoDestino ? montoEnVivo(montoParaEditar(base.montoDestino)) : '',
-  );
+  const montoDestinoInicial = base?.montoDestino ? montoEnVivo(montoParaEditar(base.montoDestino)) : '';
+  const [montoDestinoTexto, setMontoDestinoTexto] = useState(montoDestinoInicial);
   const [fecha, setFecha] = useState(base?.fecha ?? hoyStr);
   const [nota, setNota] = useState(base?.nota ?? '');
   const [error, setError] = useState<string | null>(null);
@@ -140,15 +140,17 @@ export function FormMovimiento({
   const puedeRepetir = !existente && !esFijo && tipo !== 'transferencia';
 
   /** Si hay algo escrito que se perdería al cerrar. */
-  const sinCambios = existente
-    ? montoTexto === montoInicial &&
-      nota === existente.nota &&
-      fecha === existente.fecha &&
-      tipo === existente.tipo &&
-      cuentaId === existente.cuentaId &&
-      categoriaId === existente.categoriaId &&
-      destinoId === existente.cuentaDestinoId
-    : montoTexto === montoInicial && nota.trim() === (inicial?.nota ?? '').trim();
+  const sinCambios =
+    montoDestinoTexto === montoDestinoInicial &&
+    (existente
+      ? montoTexto === montoInicial &&
+        nota === existente.nota &&
+        fecha === existente.fecha &&
+        tipo === existente.tipo &&
+        cuentaId === existente.cuentaId &&
+        categoriaId === existente.categoriaId &&
+        destinoId === existente.cuentaDestinoId
+      : montoTexto === montoInicial && nota.trim() === (inicial?.nota ?? '').trim());
 
   function antesDeCerrar(): boolean {
     return sinCambios || confirm(existente ? '¿Salir sin guardar los cambios?' : '¿Descartar lo que cargaste?');
@@ -498,7 +500,7 @@ export function FormMovimiento({
         {origen?.moneda === 'USD' && tipo !== 'transferencia' && (
           <p className="ayuda">
             Se valúa en pesos a{' '}
-            {existente?.cotizacion
+            {existente?.cotizacion && existente.tipo !== 'transferencia'
               ? `$ ${existente.cotizacion.toLocaleString('es-AR')} (la del día que lo cargaste)`
               : cotizacion
                 ? `$ ${cotizacion.toLocaleString('es-AR')} (la de hoy)`

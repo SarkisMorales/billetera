@@ -11,6 +11,7 @@ import {
 } from '../dominio/calculos';
 import { formatearMonto } from '../dominio/dinero';
 import { diasEntre, diaYMes, hoy, mesDe, nombreMes } from '../dominio/fechas';
+import type { RangoFechas } from '../dominio/rango';
 import { NOMBRE_CASA } from '../dominio/tipos';
 import type { Billetera } from '../estado/useBilletera';
 import { faltaPagarEsteMes } from '../fijos/calculos';
@@ -50,7 +51,8 @@ export function Inicio({
 }: {
   billetera: Billetera;
   enLinea: boolean;
-  irAMovimientos: (categoriaId: string | null) => void;
+  /** Con `periodo`, los movimientos entre esas fechas; sin él, los del mes. */
+  irAMovimientos: (categoriaId: string | null, periodo?: RangoFechas) => void;
   irAAjustes: () => void;
   alCargarFijo: (f: Fijo) => void;
   alSaltearFijo: (f: Fijo) => void;
@@ -183,7 +185,11 @@ export function Inicio({
             </>
           ) : (
             <span className="sin-red">
-              {enLinea ? 'Bajando cotización…' : 'Sin cotización: conectate o cargala a mano'}
+              {!enLinea
+                ? 'Sin cotización: conectate o cargala a mano'
+                : ajustes.cotizaciones.length > 0
+                  ? `Hoy no hay dólar ${casa}: tocá para elegir otro`
+                  : 'Bajando cotización…'}
             </span>
           )}
         </button>
@@ -237,7 +243,6 @@ export function Inicio({
           </button>
         </div>
 
-
         {filas.length === 0 ? (
           <p className="vacio">Todavía no cargaste gastos este mes. Tocá + para el primero.</p>
         ) : (
@@ -248,7 +253,8 @@ export function Inicio({
                   type="button"
                   className="barra"
                   style={{ '--c': colorCategoria(categoria) } as CSSProperties}
-                  onClick={() => irAMovimientos(categoria.id)}
+                  // Con un tope entre fechas, se ven los movimientos que suman ese monto.
+                  onClick={() => irAMovimientos(categoria.id, pres?.periodo)}
                 >
                   <span className="barra-texto">
                     <span className="barra-nombre">

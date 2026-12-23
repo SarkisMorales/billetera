@@ -81,13 +81,29 @@ export class RepositorioFijos {
    * Confirmado: pasa al siguiente vencimiento y se queda con el monto que
    * pagaste, que es la mejor estimación para la próxima. Devuelve cómo
    * estaba, para el "Deshacer".
+   *
+   * `pago`: con qué cuenta y categoría se pagó. Si esta vez fue con una cuenta
+   * en otra moneda, el monto no se toma: US$ 9 no son $ 9. Y si la cuenta o la
+   * categoría del fijo ya no existen, se queda con las del pago.
    */
-  async confirmar(id: string, montoPagado: number): Promise<Fijo> {
+  async confirmar(
+    id: string,
+    montoPagado: number,
+    pago?: Pick<Movimiento, 'cuentaId' | 'categoriaId'>,
+  ): Promise<Fijo> {
     const actual = await this.db.fijos.get(id);
     if (!actual) throw new ErrorDeValidacion('Ese gasto fijo no existe.');
+    const [cuenta, cuentaPago, categoria] = await Promise.all([
+      this.db.cuentas.get(actual.cuentaId),
+      pago && this.db.cuentas.get(pago.cuentaId),
+      this.db.categorias.get(actual.categoriaId),
+    ]);
+    const otraMoneda = cuenta && cuentaPago && cuenta.moneda !== cuentaPago.moneda;
     await this.db.fijos.put({
       ...actual,
-      monto: montoPagado > 0 ? montoPagado : actual.monto,
+      cuentaId: cuenta || !cuentaPago ? actual.cuentaId : cuentaPago.id,
+      categoriaId: categoria || !pago?.categoriaId ? actual.categoriaId : pago.categoriaId,
+      monto: montoPagado > 0 && !otraMoneda ? montoPagado : actual.monto,
       proxima: siguienteVencimiento(actual.proxima, actual.dia, actual.cadaMeses),
       actualizadoEn: this.reloj.ahora(),
     });

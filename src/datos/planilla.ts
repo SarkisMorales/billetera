@@ -1,5 +1,6 @@
 import { db as dbPorDefecto, type BilleteraDB } from './db';
 import { cotizacionVigente, enPesos } from '../dominio/calculos';
+import { hoy } from '../dominio/fechas';
 import type { Ajustes, Categoria, Centavos, Cuenta, Movimiento } from '../dominio/tipos';
 import { AJUSTES_POR_DEFECTO } from '../dominio/tipos';
 
@@ -86,7 +87,7 @@ export async function guardarPlanilla(db: BilleteraDB = dbPorDefecto): Promise<b
     db.ajustes.get('unico'),
   ]);
   const csv = movimientosACsv(movimientos, cuentas, categorias, cotizacionVigente((ajustes ?? AJUSTES_POR_DEFECTO) as Ajustes));
-  const nombre = `billetera-movimientos-${new Date().toISOString().slice(0, 10)}.csv`;
+  const nombre = `billetera-movimientos-${hoy()}.csv`;
   const archivo = new File([csv], nombre, { type: 'text/csv' });
   if (navigator.canShare?.({ files: [archivo] })) {
     try {

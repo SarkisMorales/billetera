@@ -547,6 +547,10 @@ div.barra { cursor: default; }
 .busqueda-resumen { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; margin: 0; padding: 0 4px; font-size: 15px; font-weight: 600; }
 .busqueda-resumen strong { flex: 1; font-size: 17px; white-space: nowrap; }
 
+.fechas-filtro { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.fechas-atajos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.fechas-atajos .ficha { align-items: center; padding: 9px 4px; font-size: 14px; white-space: nowrap; }
+
 .filtros { display: grid; gap: 10px; }
 .filtros-fila { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .filtros select {
@@ -854,13 +858,15 @@ div.barra { cursor: default; }
   align-items: center;
   gap: 16px;
   padding: 11px 18px;
-  border-radius: 99px;
+  border-radius: 24px;
   background: var(--texto);
   color: var(--fondo);
   font-size: 15px;
   font-weight: 500;
   box-shadow: 0 10px 30px rgb(16 24 40 / 0.25);
-  white-space: nowrap;
+  /* En un renglón si entra; si es largo, en dos en vez de salirse de la pantalla. */
+  width: max-content;
+  max-width: calc(100vw - 32px);
   animation: aparecer .15s ease-out;
 }
 .aviso .btn-texto { color: var(--fondo); text-decoration: underline; }

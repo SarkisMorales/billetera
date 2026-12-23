@@ -111,8 +111,10 @@ function EditorFijo({
   const [tipo, setTipo] = useState<Fijo['tipo']>(fijo?.tipo ?? 'gasto');
   const [nota, setNota] = useState(fijo?.nota ?? '');
   const [montoTexto, setMontoTexto] = useState(fijo ? montoEnVivo(montoParaEditar(fijo.monto)) : '');
-  const [cuentaId, setCuentaId] = useState(fijo?.cuentaId ?? activas[0]?.id ?? '');
-  const [categoriaId, setCategoriaId] = useState(fijo?.categoriaId ?? '');
+  // Si la cuenta o la categoría ya no existen (se cargó otro archivo), la lista mostraría una
+  // cualquiera como si estuviera elegida y "Guardar" fallaría sin que se entienda por qué.
+  const [cuentaId, setCuentaId] = useState((activas.find((c) => c.id === fijo?.cuentaId) ?? activas[0])?.id ?? '');
+  const [categoriaId, setCategoriaId] = useState(categorias.find((c) => c.id === fijo?.categoriaId)?.id ?? '');
   const [dia, setDia] = useState(fijo?.dia ?? Number(hoyStr.slice(8, 10)));
   const [cadaMeses, setCadaMeses] = useState(fijo?.cadaMeses ?? 1);
   const [proxima, setProxima] = useState(fijo?.proxima ?? primerVencimiento(hoyStr, Number(hoyStr.slice(8, 10))));

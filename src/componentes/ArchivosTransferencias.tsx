@@ -2,13 +2,17 @@ import { useRef, useState } from 'react';
 import { Hoja } from './Hoja';
 import { guardarRespaldo } from '../datos/backup';
 import { guardarPlanilla } from '../datos/planilla';
+import { actualizarCotizaciones } from '../datos/cotizacion';
 import {
   contenido,
   contenidoLocal,
+  estaVacia,
+  fotoParaDeshacer,
   importar,
   leerArchivo,
   reemplazar,
   type ContenidoArchivo,
+  type ContenidoLocal,
   type Respaldo,
 } from '../datos/respaldo';
 
@@ -36,16 +40,17 @@ function describir(c: ContenidoArchivo): string {
     [c.categorias, 'categoría', 'categorías'],
     [c.proyectos, 'proyecto', 'proyectos'],
     [c.notas, 'nota', 'notas'],
+    [c.fijos, 'gasto fijo', 'gastos fijos'],
   ]);
 }
 
-type Local = Awaited<ReturnType<typeof contenidoLocal>>;
-
-function describirLocal(l: Local): string {
+function describirLocal(l: ContenidoLocal): string {
   return enumerar([
     [l.movimientos, 'movimiento', 'movimientos'],
     [l.proyectos, 'proyecto', 'proyectos'],
     [l.notas, 'nota', 'notas'],
+    [l.fijos, 'gasto fijo', 'gastos fijos'],
+    [l.cuentasConSaldo, 'cuenta con saldo', 'cuentas con saldo'],
   ]);
 }
 
@@ -60,19 +65,28 @@ function describirLocal(l: Local): string {
 export function ArchivosTransferencias({
   ultimoGuardado,
   movimientosAhora,
+  vacia,
   avisar,
 }: {
   ultimoGuardado: string | null;
   movimientosAhora: number;
-  avisar: (texto: string) => void;
+  /** Sin nada cargado: un archivo se carga directo, sin preguntar. */
+  vacia: boolean;
+  avisar: (texto: string, deshacer?: () => void, ms?: number) => void;
 }) {
   const entrada = useRef<HTMLInputElement>(null);
-  const [pendiente, setPendiente] = useState<{ respaldo: Respaldo; nombre: string; hay: Local } | null>(null);
+  const [pendiente, setPendiente] = useState<{ respaldo: Respaldo; nombre: string; hay: ContenidoLocal } | null>(null);
   const [trabajando, setTrabajando] = useState(false);
 
-  async function guardar() {
-    if (await guardarRespaldo()) avisar('Archivo guardado');
+  /** Guardar o compartir puede fallar (sin espacio, permiso negado): que no parezca que anduvo. */
+  async function intentar(guardarAlgo: () => Promise<boolean>, listo: string) {
+    try {
+      if (await guardarAlgo()) avisar(listo);
+    } catch {
+      alert('No se pudo guardar el archivo. Probá de nuevo.');
+    }
   }
+  const guardar = () => intentar(guardarRespaldo, 'Archivo guardado');
 
   async function alElegir(ev: React.ChangeEvent<HTMLInputElement>) {
     const f = ev.target.files?.[0];
@@ -86,9 +100,10 @@ export function ArchivosTransferencias({
       return;
     }
     const hay = await contenidoLocal();
-    if (hay.movimientos + hay.proyectos + hay.notas === 0) {
+    if (estaVacia(hay)) {
       // Billetera vacía: no hay nada que perder, se carga directo.
       const c = await reemplazar(respaldo);
+      actualizarCotizaciones();
       avisar(`Listo: se cargaron ${describir(c)}`);
       return;
     }
@@ -97,20 +112,27 @@ export function ArchivosTransferencias({
 
   async function reemplazarTodo() {
     if (!pendiente) return;
-    // Un archivo viejo no trae proyectos ni notas: esos se quedan.
-    const traeProyectos = pendiente.respaldo.proyectos !== undefined;
-    const seBorra = traeProyectos ? pendiente.hay : { ...pendiente.hay, proyectos: 0, notas: 0 };
+    // Un archivo viejo no trae proyectos, notas o gastos fijos: esos se quedan.
+    const { proyectos, fijos } = pendiente.respaldo;
+    const seBorra = {
+      ...pendiente.hay,
+      ...(proyectos ? {} : { proyectos: 0, notas: 0 }),
+      ...(fijos ? {} : { fijos: 0 }),
+    };
+    const seQuedan = [...(proyectos ? [] : ['proyectos y notas']), ...(fijos ? [] : ['gastos fijos'])].join(' y ');
     const ok = confirm(
       `Se borra lo que tiene esta billetera (${describirLocal(seBorra)}) y queda igual a la del archivo.${
-        traeProyectos ? '' : ' Tus proyectos y notas se quedan: el archivo es de antes de que existieran.'
+        seQuedan ? ` Tus ${seQuedan} se quedan: el archivo es de antes de que existieran.` : ''
       } ¿Seguir?`,
     );
     if (!ok) return;
     setTrabajando(true);
     try {
-      const c = await reemplazar(pendiente.respaldo);
+      const deshacer = await fotoParaDeshacer();
+      await reemplazar(pendiente.respaldo);
+      actualizarCotizaciones();
       setPendiente(null);
-      avisar(`Listo: la billetera quedó igual al archivo (${c.movimientos} movimientos)`);
+      avisar('Listo: quedó igual al archivo', deshacer, 15_000);
     } finally {
       setTrabajando(false);
     }
@@ -138,8 +160,8 @@ export function ArchivosTransferencias({
         <div className="tarjeta-opcion-texto">
           <h3>Guardar archivo</h3>
           <p className="ayuda">
-            Todo en un archivo: {movimientosAhora} movimientos, cuentas, categorías, presupuestos, proyectos, notas
-            y ajustes.
+            Todo en un archivo: {movimientosAhora} movimientos, cuentas, categorías, presupuestos, gastos fijos,
+            proyectos, notas y ajustes.
             En el iPhone elegí "Guardar en Archivos" → iCloud Drive.{' '}
             {ultimoGuardado ? `Último: ${fechaHora(ultimoGuardado)}.` : 'Todavía no guardaste ninguno.'}
           </p>
@@ -154,7 +176,7 @@ export function ArchivosTransferencias({
           <h3>Cargar archivo</h3>
           <p className="ayuda">
             Para pasar tu billetera a otro teléfono o recuperar un archivo guardado.
-            {movimientosAhora === 0
+            {vacia
               ? ' Esta billetera está vacía: se carga todo directo y queda igual a la del archivo.'
               : ' Antes de cambiar nada te muestra qué trae y te pregunta.'}
           </p>
@@ -176,9 +198,7 @@ export function ArchivosTransferencias({
         <button
           type="button"
           className="btn ancho"
-          onClick={async () => {
-            if (await guardarPlanilla()) avisar('Planilla lista');
-          }}
+          onClick={() => intentar(guardarPlanilla, 'Planilla lista')}
         >
           Exportar planilla
         </button>

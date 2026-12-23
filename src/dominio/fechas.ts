@@ -6,6 +6,14 @@ export function hoy(fecha: Date = new Date()): string {
   return `${a}-${m}-${d}`;
 }
 
+/**
+ * El día de acá de un instante guardado en UTC (`creadoEn`). Cortar el texto
+ * no sirve: lo creado a las 22 hs ya figura con la fecha de mañana.
+ */
+export function diaDe(iso: string): string {
+  return hoy(new Date(iso));
+}
+
 /** `AAAA-MM` del día dado. */
 export function mesDe(fecha: string): string {
   return fecha.slice(0, 7);

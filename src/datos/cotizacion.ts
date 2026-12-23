@@ -29,6 +29,15 @@ export function leerRespuesta(datos: unknown): Cotizacion[] {
 }
 
 /**
+ * Las nuevas, más las que la fuente no trajo esta vez con su último valor: si
+ * un día falta el MEP, el total sigue con el último MEP en vez de quedar en "—".
+ */
+export function completarCotizaciones(nuevas: Cotizacion[], anteriores: Cotizacion[]): Cotizacion[] {
+  const trajo = new Set(nuevas.map((c) => c.casa));
+  return [...nuevas, ...anteriores.filter((c) => !trajo.has(c.casa))];
+}
+
+/**
  * Baja las cotizaciones y las guarda. Sin internet no hace nada: la app
  * sigue con la última guardada. Devuelve si pudo actualizar.
  */
@@ -47,8 +56,9 @@ export async function actualizarCotizaciones(forzar = false): Promise<boolean> {
     if (!respuesta.ok) return false;
     const cotizaciones = leerRespuesta(await respuesta.json());
     if (!cotizaciones.length) return false;
+    const { cotizaciones: anteriores } = await repositorio.ajustes();
     await repositorio.guardarAjustes({
-      cotizaciones,
+      cotizaciones: completarCotizaciones(cotizaciones, anteriores),
       cotizacionesBajadasEn: new Date().toISOString(),
     });
     return true;

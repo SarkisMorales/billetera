@@ -29,13 +29,15 @@ export function useBilletera(): Billetera {
     [],
     undefined,
   );
-  const ajustes = useLiveQuery(() => db.ajustes.get('unico'), [], undefined);
+  // `null` es "no hay ajustes guardados"; `undefined`, "todavía no se leyeron".
+  const ajustes = useLiveQuery(async () => (await db.ajustes.get('unico')) ?? null, [], undefined);
 
   return {
     cuentas: cuentas ?? [],
     categorias: categorias ?? [],
     movimientos: movimientos ?? [],
     ajustes: ajustes ?? AJUSTES_POR_DEFECTO,
-    cargando: cuentas === undefined || movimientos === undefined,
+    // Las cuatro: si faltaran los ajustes, el total aparecería un instante en "—".
+    cargando: [cuentas, categorias, movimientos, ajustes].includes(undefined),
   };
 }
